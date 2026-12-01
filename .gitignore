@@ -15,6 +15,7 @@ dist/
 # Artefactos intermedios o archivos temporales locales
 data/*.json
 *.log
+tmp/
 
 # Archivos de sistema y editores
 .DS_Store
