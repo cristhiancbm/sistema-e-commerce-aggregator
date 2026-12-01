@@ -5,13 +5,15 @@ import (
 	"strings"
 )
 
-// Config contiene la configuración de conexión a la base de datos MySQL.
+// Config contiene la configuración de conexión a la base de datos MySQL
+// y al contenedor de navegador para Lightpanda.
 type Config struct {
-	Host     string
-	Port     string
-	User     string
-	Password string
-	Name     string
+	Host       string
+	Port       string
+	User       string
+	Password   string
+	Name       string
+	BrowserPort string
 }
 
 // Load lee las variables de entorno desde el archivo .env
@@ -20,11 +22,12 @@ func Load() Config {
 	loadEnvFile(".env")
 
 	return Config{
-		Host:     getEnv("HOST_DB", "127.0.0.1"),
-		Port:     getEnv("PORT_DB", "3306"),
-		User:     getEnv("USER_DB", "root"),
-		Password: getEnv("PASSWORD_DB", ""),
-		Name:     getEnv("NAME_DB", "ecommerce_db"),
+		Host:       getEnv("HOST_DB", "127.0.0.1"),
+		Port:       getEnv("PORT_DB", "3306"),
+		User:       getEnv("USER_DB", "root"),
+		Password:   getEnv("PASSWORD_DB", ""),
+		Name:       getEnv("NAME_DB", "ecommerce_db"),
+		BrowserPort: getEnv("PORT_LIGHTPANDA", "9222"),
 	}
 }
 

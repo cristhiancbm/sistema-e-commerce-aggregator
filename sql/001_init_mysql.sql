@@ -1,0 +1,21 @@
+CREATE DATABASE IF NOT EXISTS ecommerce_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE ecommerce_db;
+
+CREATE TABLE IF NOT EXISTS productos (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  store_key VARCHAR(100) NOT NULL,
+  sku VARCHAR(100) NOT NULL,
+  nombre VARCHAR(255) NOT NULL,
+  categoria VARCHAR(100) NOT NULL,
+  precio DECIMAL(12,2) NOT NULL,
+  stock VARCHAR(64) NOT NULL,
+  descripcion TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_store_sku (store_key, sku),
+  KEY idx_store_key (store_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
