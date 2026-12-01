@@ -66,6 +66,10 @@ func Scrape(ctx context.Context, cfg *config.Config, urls []string) ([]RawProduc
 		}
 	}
 
+	if len(all) == 0 {
+		return nil, fmt.Errorf("no se obtuvieron productos de ninguna tienda en la lista de URLs")
+	}
+
 	return all, nil
 }
 
@@ -138,6 +142,10 @@ func (c *LightpandaClient) ScrapeURL(ctx context.Context, pageURL string) ([]Raw
 	var raws []RawProduct
 	if err := json.Unmarshal([]byte(valueStr), &raws); err != nil {
 		return nil, fmt.Errorf("error parseando productos de %s: %w", pageURL, err)
+	}
+
+	if len(raws) == 0 {
+		fmt.Printf("Advertencia: la URL %s no devolvio productos validos en este momento\n", pageURL)
 	}
 
 	return raws, nil

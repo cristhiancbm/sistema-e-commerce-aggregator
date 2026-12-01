@@ -32,7 +32,7 @@ func RunMigrations(ctx context.Context, conn *sql.DB, dir string) error {
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return fmt.Errorf("error leyendo directorio de migraciones %s: %w", dir, err)
+		return fmt.Errorf("error leyendo directorio de migraciones: %w", err)
 	}
 
 	var files []string
