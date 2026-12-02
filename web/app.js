@@ -229,23 +229,47 @@ $('chatForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const mensaje = $('chatInput').value.trim();
   if (!mensaje) return;
+  const usuarioId = Number($('chatUsuarioSelect').value || 0);
+  if (!usuarioId) {
+    appendChat('Selecciona un usuario en el selector para iniciar el chat.', 'bot');
+    return;
+  }
   appendChat(mensaje, 'user');
   $('chatInput').value = '';
-  const usuarioId = Number($('chatUsuarioSelect').value || 0);
   try {
-    const resp = await api('/api/asistente', { method: 'POST', body: JSON.stringify({ usuario_id: usuarioId, mensaje }) });
-    appendChat(resp.respuesta || 'Sin respuesta', 'bot');
+    const resp = await api('/api/chat', { method: 'POST', body: JSON.stringify({ usuario_id: usuarioId, mensaje }) });
+    appendChat(resp.respuesta || 'Sin respuesta', 'bot', resp.herramientas_usadas || []);
+    if (resp.orden_creada || (resp.herramientas_usadas || []).includes('crear_orden')) {
+      await Promise.all([cargarUsuarios(), cargarCatalogo($('buscarProducto').value.trim()), cargarOrdenes()]);
+    }
   } catch (err) {
     appendChat(`Error: ${err.message}`, 'bot');
   }
 });
 
-function appendChat(text, who) {
+function appendChat(text, who, herramientas = []) {
   const box = $('chatBox');
+  const wrap = document.createElement('div');
+  wrap.className = `max-w-[85%] ${who === 'user' ? 'ml-auto' : ''}`;
+
   const div = document.createElement('div');
-  div.className = `max-w-[85%] p-3 rounded text-sm whitespace-pre-wrap ${who === 'user' ? 'chat-bubble-user' : 'chat-bubble-bot'}`;
+  div.className = `p-3 rounded text-sm whitespace-pre-wrap ${who === 'user' ? 'chat-bubble-user' : 'chat-bubble-bot'}`;
   div.textContent = text;
-  box.appendChild(div);
+  wrap.appendChild(div);
+
+  if (who === 'bot' && Array.isArray(herramientas) && herramientas.length > 0) {
+    const tags = document.createElement('div');
+    tags.className = 'flex flex-wrap gap-1 mt-1';
+    herramientas.forEach(h => {
+      const tag = document.createElement('span');
+      tag.className = 'text-[11px] px-2 py-0.5 rounded bg-teal-100 text-teal-800';
+      tag.textContent = h;
+      tags.appendChild(tag);
+    });
+    wrap.appendChild(tags);
+  }
+
+  box.appendChild(wrap);
   box.scrollTop = box.scrollHeight;
 }
 

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"sistema-e-commerce-aggregator/internal/agente"
-	"sistema-e-commerce-aggregator/internal/asistente"
 	"sistema-e-commerce-aggregator/internal/catalogo"
 	"sistema-e-commerce-aggregator/internal/config"
 	"sistema-e-commerce-aggregator/internal/db"
@@ -54,18 +53,18 @@ func main() {
 	serviceOrdenes := ordenes.NewService(repoOrdenes)
 	handlerOrdenes := ordenes.NewHandler(serviceOrdenes)
 
-	// Inicializar dependencias del asistente (LLM + MCP + agente).
+	// Inicializar dependencias del asistente conversacional (LLM + MCP + agente).
 	llmClient := llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
 	mcpServer := mcp.NewServer(conn)
-	agenteService := agente.NewService(llmClient, mcpServer)
-	handlerAsistente := asistente.NewHandler(agenteService)
+	agenteService := agente.NewService(llmClient, mcpServer, repoUsuarios)
+	handlerAgente := agente.NewHandler(agenteService)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)
 	handlerUsuarios.RegisterRoutes(mux)
 	handlerCatalogo.RegisterRoutes(mux)
 	handlerOrdenes.RegisterRoutes(mux)
-	handlerAsistente.RegisterRoutes(mux)
+	handlerAgente.RegisterRoutes(mux)
 
 	// Servir la interfaz web embebida (monolítica) en el mismo binario.
 	mux.Handle("GET /", http.FileServer(http.FS(web.FS)))
@@ -75,8 +74,8 @@ func main() {
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      120 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
