@@ -22,8 +22,10 @@ import (
 )
 
 func main() {
+	// Cargar configuración desde .env/variables de entorno.
 	cfg := config.Load()
 
+	// Conectar a MySQL.
 	conn, err := db.Connect(&cfg)
 	if err != nil {
 		log.Fatalf("error conectando a MySQL: %v", err)
