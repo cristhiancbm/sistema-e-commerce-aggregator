@@ -61,8 +61,9 @@ func RunMigrations(ctx context.Context, conn *sql.DB, dir string) error {
 		}
 
 		for _, stmt := range strings.Split(string(content), ";") {
+			stmt = stripSQLComments(stmt)
 			stmt = strings.TrimSpace(stmt)
-			if stmt == "" || strings.HasPrefix(stmt, "--") || strings.HasPrefix(stmt, "#") {
+			if stmt == "" {
 				continue
 			}
 			if _, err := conn.ExecContext(ctx, stmt); err != nil {
@@ -84,4 +85,17 @@ func isMigrationApplied(ctx context.Context, conn *sql.DB, name string) (bool, e
 		return false, err
 	}
 	return count > 0, nil
+}
+
+// stripSQLComments elimina líneas de comentario SQL (-- y #) de un bloque.
+func stripSQLComments(stmt string) string {
+	var lines []string
+	for _, line := range strings.Split(stmt, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "--") || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
 }
