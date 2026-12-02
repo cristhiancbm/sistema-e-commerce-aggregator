@@ -56,7 +56,7 @@ func main() {
 	// Inicializar dependencias del asistente conversacional (LLM + MCP + agente).
 	llmClient := llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
 	mcpServer := mcp.NewServer(conn)
-	agenteService := agente.NewService(llmClient, mcpServer, repoUsuarios)
+	agenteService := agente.NewService(llmClient, mcpServer, repoUsuarios, conn)
 	handlerAgente := agente.NewHandler(agenteService)
 
 	mux := http.NewServeMux()

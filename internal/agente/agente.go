@@ -2,6 +2,7 @@ package agente
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,11 +45,12 @@ type UsuarioResumen struct {
 
 // ChatResponse es la respuesta del asistente para la UI/API.
 type ChatResponse struct {
-	Respuesta         string          `json:"respuesta"`
-	Usuario           *UsuarioResumen `json:"usuario,omitempty"`
-	HerramientasUsadas []string       `json:"herramientas_usadas,omitempty"`
-	OrdenCreada       any             `json:"orden_creada,omitempty"`
-	Fuente            string          `json:"fuente,omitempty"`
+	Respuesta            string          `json:"respuesta"`
+	Usuario              *UsuarioResumen `json:"usuario,omitempty"`
+	HerramientasUsadas   []string        `json:"herramientas_usadas,omitempty"`
+	OrdenCreada          any             `json:"orden_creada,omitempty"`
+	ValidacionesFallidas []string        `json:"validaciones_fallidas,omitempty"`
+	Fuente               string          `json:"fuente,omitempty"`
 }
 
 // Service orquesta el agente LLM + herramientas MCP con memoria por usuario.
@@ -57,15 +59,17 @@ type Service struct {
 	mcpServer    *mcp.Server
 	usuariosRepo *usuarios.Repository
 	memory       *Memory
+	validator    *OrderValidator
 }
 
 // NewService crea un nuevo servicio de agente.
-func NewService(llmClient *llm.Client, mcpServer *mcp.Server, usuariosRepo *usuarios.Repository) *Service {
+func NewService(llmClient *llm.Client, mcpServer *mcp.Server, usuariosRepo *usuarios.Repository, db *sql.DB) *Service {
 	return &Service{
 		llmClient:    llmClient,
 		mcpServer:    mcpServer,
 		usuariosRepo: usuariosRepo,
 		memory:       NewMemory(maxHistorialMsgs),
+		validator:    NewOrderValidator(DBUsuarioReader{DB: db}, DBProductoReader{DB: db}),
 	}
 }
 
@@ -122,6 +126,7 @@ func (s *Service) Responder(ctx context.Context, req ChatRequest) (ChatResponse,
 
 	herramientasUsadas := []string{}
 	toolsSet := map[string]bool{}
+	validacionesFallidas := []string{}
 	var ordenCreada any
 
 	for i := 0; i < maxIteraciones; i++ {
@@ -137,7 +142,6 @@ func (s *Service) Responder(ctx context.Context, req ChatRequest) (ChatResponse,
 			}
 			contenido = limpiarMarkdown(contenido)
 
-			// Refrescar usuario por si hubo compra u otro cambio.
 			usuarioActual := usuarioResumen
 			if uAct, errAct := s.usuariosRepo.GetByID(req.UsuarioID); errAct == nil {
 				usuarioActual = toUsuarioResumen(uAct)
@@ -149,11 +153,12 @@ func (s *Service) Responder(ctx context.Context, req ChatRequest) (ChatResponse,
 			)
 
 			return ChatResponse{
-				Respuesta:          contenido,
-				Usuario:            &usuarioActual,
-				HerramientasUsadas: herramientasUsadas,
-				OrdenCreada:        ordenCreada,
-				Fuente:             "agente-llm+mcp",
+				Respuesta:            contenido,
+				Usuario:              &usuarioActual,
+				HerramientasUsadas:   herramientasUsadas,
+				OrdenCreada:          ordenCreada,
+				ValidacionesFallidas: validacionesFallidas,
+				Fuente:               "agente-llm+mcp",
 			}, nil
 		}
 
@@ -165,12 +170,15 @@ func (s *Service) Responder(ctx context.Context, req ChatRequest) (ChatResponse,
 				herramientasUsadas = append(herramientasUsadas, tc.Function.Name)
 			}
 
-			resultado, err := s.ejecutarTool(ctx, tc)
-			contenidoTool := resultado
-			if err != nil {
-				contenidoTool = fmt.Sprintf(`{"error":"%s"}`, escaparJSON(err.Error()))
-			} else if tc.Function.Name == "crear_orden" {
-				ordenCreada = extraerOrdenCreada(resultado)
+			contenidoTool, creada, codigosFallidos, errTool := s.ejecutarToolConValidacion(ctx, tc)
+			if errTool != nil {
+				contenidoTool = fmt.Sprintf(`{"error":"%s"}`, escaparJSON(errTool.Error()))
+			}
+			if len(codigosFallidos) > 0 {
+				validacionesFallidas = append(validacionesFallidas, codigosFallidos...)
+			}
+			if creada != nil {
+				ordenCreada = creada
 			}
 
 			messages = append(messages, llm.Message{
@@ -187,11 +195,12 @@ func (s *Service) Responder(ctx context.Context, req ChatRequest) (ChatResponse,
 		usuarioActual = toUsuarioResumen(uAct)
 	}
 	resp := ChatResponse{
-		Respuesta:          "Alcancé el límite de pasos del asistente mientras consultaba herramientas. Por favor intenta una consulta más específica.",
-		Usuario:            &usuarioActual,
-		HerramientasUsadas: herramientasUsadas,
-		OrdenCreada:        ordenCreada,
-		Fuente:             "agente-llm+mcp",
+		Respuesta:            "Alcancé el límite de pasos del asistente mientras consultaba herramientas. Por favor intenta una consulta más específica.",
+		Usuario:              &usuarioActual,
+		HerramientasUsadas:   herramientasUsadas,
+		OrdenCreada:          ordenCreada,
+		ValidacionesFallidas: validacionesFallidas,
+		Fuente:               "agente-llm+mcp",
 	}
 	s.memory.Append(req.UsuarioID, llm.Message{Role: "user", Content: mensaje}, llm.Message{Role: "assistant", Content: resp.Respuesta})
 	return resp, nil
@@ -213,24 +222,69 @@ func (s *Service) obtenerToolsLLM() []llm.Tool {
 	return out
 }
 
-func (s *Service) ejecutarTool(ctx context.Context, tc llm.ToolCall) (string, error) {
+func (s *Service) ejecutarToolConValidacion(ctx context.Context, tc llm.ToolCall) (contenido string, ordenCreada any, validacionesFallidas []string, err error) {
 	args := json.RawMessage(tc.Function.Arguments)
 	if len(args) == 0 {
 		args = json.RawMessage(`{}`)
 	}
 	var tmp any
 	if err := json.Unmarshal(args, &tmp); err != nil {
-		return "", fmt.Errorf("argumentos JSON inválidos para %s: %w", tc.Function.Name, err)
+		return "", nil, nil, fmt.Errorf("argumentos JSON inválidos para %s: %w", tc.Function.Name, err)
 	}
+
+	// Interceptar crear_orden para validación previa de reglas de negocio.
+	if tc.Function.Name == "crear_orden" {
+		var req CrearOrdenValida
+		if err := json.Unmarshal(args, &req); err != nil {
+			return "", nil, nil, fmt.Errorf("argumentos inválidos para crear_orden: %w", err)
+		}
+
+		res, consolidados, errVal := s.validator.ValidarCrearOrden(ctx, req)
+		if errVal != nil {
+			return "", nil, nil, errVal
+		}
+		if !res.Permitido {
+			b, _ := json.Marshal(res)
+			return string(b), nil, []string{res.CodigoError}, nil
+		}
+
+		// Ejecutar con ítems consolidados.
+		req.Items = consolidados
+		argsConsolidados, err := json.Marshal(req)
+		if err != nil {
+			return "", nil, nil, fmt.Errorf("error serializando orden consolidada: %w", err)
+		}
+		args = argsConsolidados
+	}
+
 	result, err := s.mcpServer.CallTool(ctx, tc.Function.Name, args)
 	if err != nil {
-		return "", err
+		return "", nil, nil, err
 	}
 	b, err := json.Marshal(result)
 	if err != nil {
-		return "", fmt.Errorf("error serializando resultado de herramienta: %w", err)
+		return "", nil, nil, fmt.Errorf("error serializando resultado de herramienta: %w", err)
 	}
-	return string(b), nil
+
+	if tc.Function.Name == "crear_orden" {
+		ordenCreada = extraerOrdenCreada(string(b))
+		if ordenCreada == nil {
+			// Si la tool devolvió error de negocio, no lo marcamos como validación previa; ya fue ejecutado.
+			// Pero dejamos evidencia si el cuerpo indica error.
+			var m map[string]any
+			if json.Unmarshal(b, &m) == nil {
+				if _, ok := m["error"]; ok {
+					// no-op: fallo en ejecución, no validación previa.
+				}
+			}
+		}
+	}
+	return string(b), ordenCreada, nil, nil
+}
+
+func (s *Service) ejecutarTool(ctx context.Context, tc llm.ToolCall) (string, error) {
+	contenido, _, _, err := s.ejecutarToolConValidacion(ctx, tc)
+	return contenido, err
 }
 
 func construirSystemPrompt(u usuarios.Usuario) string {
@@ -254,8 +308,10 @@ REGLAS OBLIGATORIAS:
 5. Valida restricciones de negocio antes de confirmar: usuario existente y activo, saldo suficiente, stock suficiente.
 6. Puedes procesar compras de uno o varios artículos en una sola orden transaccional (crear_orden). Al confirmar una compra, resume claramente: productos, cantidades, tienda, total descontado y saldo restante.
 7. Solo ejecuta crear_orden cuando el usuario haya pedido explícitamente confirmar/realizar la compra y tengas la información necesaria.
-8. Si falta información, pide aclaración concreta.
-9. Cuando ejecutes herramientas, explica el resultado de forma comprensible para el usuario final.`, u.ID, u.Nombre, estado, u.Saldo)
+8. Si crear_orden retorna un bloqueo con "permitido": false o un error, NO confirmes la compra. Explica el motivo con el detalle recibido y sugiere alternativas reales (reducir unidades, elegir otro producto dentro del presupuesto, etc.).
+9. TERMINANTEMENTE PROHIBIDO confirmar o inventar un número de orden si crear_orden no retornó éxito (ok: true / orden creada exitosamente).
+10. Si falta información, pide aclaración concreta.
+11. Cuando ejecutes herramientas, explica el resultado de forma comprensible para el usuario final.`, u.ID, u.Nombre, estado, u.Saldo)
 }
 
 func toUsuarioResumen(u usuarios.Usuario) UsuarioResumen {
