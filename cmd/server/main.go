@@ -9,9 +9,11 @@ import (
 	"os"
 	"time"
 
+	"sistema-e-commerce-aggregator/internal/catalogo"
 	"sistema-e-commerce-aggregator/internal/config"
 	"sistema-e-commerce-aggregator/internal/db"
 	"sistema-e-commerce-aggregator/internal/etl"
+	"sistema-e-commerce-aggregator/internal/ordenes"
 	"sistema-e-commerce-aggregator/internal/usuarios"
 )
 
@@ -34,13 +36,24 @@ func main() {
 	}
 
 	// Inicializar dependencias del módulo de usuarios.
-	repo := usuarios.NewRepository(conn)
-	service := usuarios.NewService(repo)
-	handler := usuarios.NewHandler(service)
+	repoUsuarios := usuarios.NewRepository(conn)
+	serviceUsuarios := usuarios.NewService(repoUsuarios)
+	handlerUsuarios := usuarios.NewHandler(serviceUsuarios)
+
+	// Inicializar dependencias del módulo de catálogo.
+	repoCatalogo := catalogo.NewRepository(conn)
+	handlerCatalogo := catalogo.NewHandler(repoCatalogo)
+
+	// Inicializar dependencias del módulo de órdenes.
+	repoOrdenes := ordenes.NewRepository(conn)
+	serviceOrdenes := ordenes.NewService(repoOrdenes)
+	handlerOrdenes := ordenes.NewHandler(serviceOrdenes)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)
-	handler.RegisterRoutes(mux)
+	handlerUsuarios.RegisterRoutes(mux)
+	handlerCatalogo.RegisterRoutes(mux)
+	handlerOrdenes.RegisterRoutes(mux)
 
 	addr := ":" + cfg.ServerPort
 	server := &http.Server{
