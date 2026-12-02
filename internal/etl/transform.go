@@ -26,15 +26,16 @@ func NormalizeAll(raws []RawProduct) []NormalizedProduct {
 // Normalize recibe un producto crudo y devuelve el producto normalizado.
 func Normalize(raw RawProduct) NormalizedProduct {
 	sourceURL := strings.TrimSpace(raw.SourceURL)
+	stockQty := ParseStockQuantity(raw.Stock)
 	return NormalizedProduct{
-		Tienda:       StoreFromURL(sourceURL),
-		SKU:          CleanText(raw.SKU),
-		Nombre:       CleanText(raw.Nombre),
+		Tienda:      StoreFromURL(sourceURL),
+		SKU:         CleanText(raw.SKU),
+		Nombre:      CleanText(raw.Nombre),
 		Categoria:   NormalizeCategory(raw.Categoria),
-		Precio:       ParsePrice(raw.Precio),
-		Moneda:       DetectCurrency(raw.Precio),
-		Stock:        CleanText(raw.Stock),
-		Disponible:   IsAvailable(raw.Stock),
+		Precio:      ParsePrice(raw.Precio),
+		Moneda:      DetectCurrency(raw.Precio),
+		Stock:       stockQty,
+		Disponible:  stockQty > 0,
 		Descripcion: CleanText(raw.Descripcion),
 		UrlOrigen:   sourceURL,
 	}
@@ -96,14 +97,21 @@ func DetectCurrency(raw string) string {
 
 // IsAvailable determina si un producto tiene stock disponible.
 func IsAvailable(stock string) bool {
-	s := strings.ToLower(CleanText(stock))
-	if s == "" {
-		return false
+	return ParseStockQuantity(stock) > 0
+}
+
+// ParseStockQuantity extrae la cantidad numérica de stock desde el texto.
+func ParseStockQuantity(stock string) int {
+	re := regexp.MustCompile(`[0-9]+`)
+	match := re.FindString(stock)
+	if match == "" {
+		return 0
 	}
-	if strings.Contains(s, "agot") {
-		return false
+	qty, err := strconv.Atoi(match)
+	if err != nil {
+		return 0
 	}
-	return true
+	return qty
 }
 
 // WriteUnifiedJSON genera el JSON unificado y normalizado.

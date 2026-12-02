@@ -21,7 +21,7 @@ type NormalizedProduct struct {
 	Categoria   string  `json:"categoria"`
 	Precio       float64 `json:"precio"`
 	Moneda       string  `json:"moneda"`
-	Stock        string  `json:"stock"`
+	Stock        int     `json:"stock"`
 	Disponible   bool    `json:"disponible"`
 	Descripcion string `json:"descripcion"`
 	UrlOrigen   string `json:"url_origen"`
