@@ -74,9 +74,25 @@ func ParsePrice(raw string) float64 {
 	if s == "" {
 		return 0
 	}
-	if strings.Contains(s, ",") && !strings.Contains(s, ".") {
-		s = strings.Replace(s, ",", ".", -1)
+
+	hasComma := strings.Contains(s, ",")
+	hasDot := strings.Contains(s, ".")
+	if hasComma && hasDot {
+		lastComma := strings.LastIndex(s, ",")
+		lastDot := strings.LastIndex(s, ".")
+		if lastComma > lastDot {
+			// Formato tipo 13.000,00 -> coma decimal, punto miles
+			s = strings.ReplaceAll(s, ".", "")
+			s = strings.ReplaceAll(s, ",", ".")
+		} else {
+			// Formato tipo 1,299.00 -> punto decimal, coma miles
+			s = strings.ReplaceAll(s, ",", "")
+		}
+	} else if hasComma {
+		// Solo coma: tratar como decimal
+		s = strings.ReplaceAll(s, ",", ".")
 	}
+
 	f, err := strconv.ParseFloat(s, 64)
 	if err != nil {
 		return 0

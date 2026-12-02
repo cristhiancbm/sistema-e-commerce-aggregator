@@ -157,7 +157,7 @@ const extractScript = `(() => {
     sku: (card.querySelector('.product-sku') || {}).textContent || '',
     nombre: (card.querySelector('.product-name') || {}).textContent || '',
     categoria: (card.querySelector('.product-category') || {}).textContent || '',
-    precio: card.getAttribute('data-price') || (card.querySelector('.product-price') || {}).textContent || '',
+    precio: (card.querySelector('.product-price') || {}).textContent || card.getAttribute('data-price') || '',
     stock: (card.querySelector('.product-stock') || {}).textContent || '',
     descripcion: (card.querySelector('.product-description') || {}).textContent || '',
   })));
