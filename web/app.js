@@ -8,7 +8,7 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
-const fmtMoney = (n) => `$${Number(n || 0).toFixed(2)}`;
+const fmtMoney = (n) => `Bs ${Number(n || 0).toFixed(2)}`;
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -78,7 +78,7 @@ function renderSelectoresUsuarios() {
 function actualizarSaldoComprador() {
   const id = Number($('compradorSelect').value);
   const u = state.usuarios.find(x => x.id === id);
-  $('saldoComprador').textContent = u ? fmtMoney(u.saldo) : '$0.00';
+  $('saldoComprador').textContent = u ? fmtMoney(u.saldo) : 'Bs 0.00';
 }
 
 $('compradorSelect').addEventListener('change', actualizarSaldoComprador);
@@ -169,7 +169,7 @@ window.agregarCarrito = (productoId) => {
 
 function renderCarrito() {
   const cont = $('carritoItems');
-  if (state.carrito.length === 0) { cont.innerHTML = '<div class="text-slate-500">Carrito vacío.</div>'; $('carritoTotal').textContent = '$0.00'; return; }
+  if (state.carrito.length === 0) { cont.innerHTML = '<div class="text-slate-500">Carrito vacío.</div>'; $('carritoTotal').textContent = 'Bs 0.00'; return; }
   cont.innerHTML = state.carrito.map((i, idx) => `
     <div class="flex justify-between items-center border rounded p-2">
       <div><div class="font-medium">${escapeHtml(i.nombre)}</div><div class="text-xs text-slate-500">${i.cantidad} x ${fmtMoney(i.precio)}</div></div>
