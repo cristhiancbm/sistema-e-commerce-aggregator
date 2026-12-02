@@ -22,6 +22,7 @@ type FiltrosCatalogo struct {
 	Q         string
 	Tienda    string
 	Categoria string
+	PrecioMax float64
 }
 
 // GetAll retorna los productos consolidados aplicando filtros opcionales.
@@ -44,6 +45,10 @@ func (r *Repository) GetAll(ctx context.Context, filtros FiltrosCatalogo) ([]Pro
 	if strings.TrimSpace(filtros.Categoria) != "" {
 		query += " AND categoria = ?"
 		args = append(args, strings.TrimSpace(filtros.Categoria))
+	}
+	if filtros.PrecioMax > 0 {
+		query += " AND precio <= ?"
+		args = append(args, filtros.PrecioMax)
 	}
 
 	query += " ORDER BY id ASC"

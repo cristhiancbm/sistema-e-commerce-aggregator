@@ -197,6 +197,39 @@ func (r *Repository) GetByID(ctx context.Context, id int64) (OrdenDetalleRespons
 	return o, nil
 }
 
+// GetByUsuarioID retorna todas las órdenes de un usuario con sus ítems.
+func (r *Repository) GetByUsuarioID(ctx context.Context, usuarioID int64) ([]OrdenDetalleResponse, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, usuario_id, total, estado, created_at FROM ordenes WHERE usuario_id = ? ORDER BY id DESC`,
+		usuarioID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error al listar órdenes del usuario: %w", err)
+	}
+	defer rows.Close()
+
+	var ordenes []OrdenDetalleResponse
+	for rows.Next() {
+		var o OrdenDetalleResponse
+		if err := rows.Scan(&o.ID, &o.UsuarioID, &o.Total, &o.Estado, &o.CreatedAt); err != nil {
+			return nil, fmt.Errorf("error al escanear orden: %w", err)
+		}
+		items, err := r.getItemsByOrdenID(ctx, o.ID)
+		if err != nil {
+			return nil, err
+		}
+		o.Items = items
+		ordenes = append(ordenes, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error al iterar órdenes del usuario: %w", err)
+	}
+	if ordenes == nil {
+		ordenes = []OrdenDetalleResponse{}
+	}
+	return ordenes, nil
+}
+
 func (r *Repository) getItemsByOrdenID(ctx context.Context, ordenID int64) ([]OrdenItem, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, orden_id, producto_id, cantidad, precio_unitario, subtotal FROM orden_items WHERE orden_id = ? ORDER BY id ASC`,

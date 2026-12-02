@@ -151,3 +151,11 @@ func (s *Service) GetByID(ctx context.Context, id int64) (OrdenDetalleResponse, 
 	}
 	return s.repo.GetByID(ctx, id)
 }
+
+// GetByUsuarioID retorna todas las órdenes de un usuario con sus ítems.
+func (s *Service) GetByUsuarioID(ctx context.Context, usuarioID int64) ([]OrdenDetalleResponse, error) {
+	if usuarioID <= 0 {
+		return nil, fmt.Errorf("%w: usuario_id inválido", ErrValidacion)
+	}
+	return s.repo.GetByUsuarioID(ctx, usuarioID)
+}
