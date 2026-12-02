@@ -9,11 +9,14 @@ import (
 	"os"
 	"time"
 
+	"sistema-e-commerce-aggregator/internal/agente"
 	"sistema-e-commerce-aggregator/internal/asistente"
 	"sistema-e-commerce-aggregator/internal/catalogo"
 	"sistema-e-commerce-aggregator/internal/config"
 	"sistema-e-commerce-aggregator/internal/db"
 	"sistema-e-commerce-aggregator/internal/etl"
+	"sistema-e-commerce-aggregator/internal/llm"
+	"sistema-e-commerce-aggregator/internal/mcp"
 	"sistema-e-commerce-aggregator/internal/ordenes"
 	"sistema-e-commerce-aggregator/internal/usuarios"
 	"sistema-e-commerce-aggregator/web"
@@ -51,10 +54,11 @@ func main() {
 	serviceOrdenes := ordenes.NewService(repoOrdenes)
 	handlerOrdenes := ordenes.NewHandler(serviceOrdenes)
 
-	// Inicializar dependencias del asistente de compras.
-	repoAsistente := asistente.NewRepository(conn)
-	serviceAsistente := asistente.NewService(repoAsistente)
-	handlerAsistente := asistente.NewHandler(serviceAsistente)
+	// Inicializar dependencias del asistente (LLM + MCP + agente).
+	llmClient := llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
+	mcpServer := mcp.NewServer(conn)
+	agenteService := agente.NewService(llmClient, mcpServer)
+	handlerAsistente := asistente.NewHandler(agenteService)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)

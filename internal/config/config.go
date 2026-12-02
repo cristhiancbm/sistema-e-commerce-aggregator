@@ -6,7 +6,7 @@ import (
 )
 
 // Config contiene la configuración de conexión a la base de datos MySQL,
-// el contenedor de navegador para Lightpanda y el servidor HTTP.
+// el contenedor de navegador para Lightpanda, el servidor HTTP y el LLM.
 type Config struct {
 	Host        string
 	Port        string
@@ -15,6 +15,12 @@ type Config struct {
 	Name        string
 	BrowserPort string
 	ServerPort  string
+
+	// Configuración opcional del LLM (compatible con OpenAI Chat Completions).
+	LLMBaseURL string
+	LLMAPIKey  string
+	LLMModel   string
+	MCPBinPath string
 }
 
 // Load lee las variables de entorno desde el archivo .env
@@ -30,6 +36,11 @@ func Load() Config {
 		Name:        getEnv("NAME_DB", "ecommerce_db"),
 		BrowserPort: getEnv("PORT_LIGHTPANDA", "9222"),
 		ServerPort:  getEnv("SERVER_PORT", "8080"),
+
+		LLMBaseURL: getEnv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+		LLMAPIKey:  getEnv("LLM_API_KEY", ""),
+		LLMModel:   getEnv("LLM_MODEL", "llama-3.3-70b-versatile"),
+		MCPBinPath: getEnv("MCP_BIN_PATH", ""),
 	}
 }
 

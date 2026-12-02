@@ -93,6 +93,22 @@ func (r *Repository) GetByID(id int64) (Usuario, error) {
 	return u, nil
 }
 
+// GetByCorreo retorna un usuario por su correo.
+func (r *Repository) GetByCorreo(correo string) (Usuario, error) {
+	var u Usuario
+	err := r.db.QueryRow(
+		`SELECT id, nombre, correo, activo, saldo, created_at, updated_at FROM usuarios WHERE correo = ?`,
+		correo,
+	).Scan(&u.ID, &u.Nombre, &u.Correo, &u.Activo, &u.Saldo, &u.CreatedAt, &u.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Usuario{}, ErrUsuarioNoEncontrado
+		}
+		return Usuario{}, fmt.Errorf("error al obtener usuario por correo: %w", err)
+	}
+	return u, nil
+}
+
 // Update actualiza los datos de un usuario existente y retorna el registro actualizado.
 func (r *Repository) Update(id int64, req ActualizarUsuarioRequest) (Usuario, error) {
 	result, err := r.db.Exec(

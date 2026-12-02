@@ -188,13 +188,13 @@ func (s *Server) handleToolsList(req Request) Response {
 		},
 		{
 			Name:        "consultar_usuario",
-			Description: "Obtiene datos básicos, estado (activo/inactivo) y saldo disponible de un usuario por su usuario_id.",
+			Description: "Obtiene datos básicos, estado (activo/inactivo) y saldo disponible de un usuario por su usuario_id o correo.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"usuario_id": map[string]any{"type": "integer", "description": "ID del usuario"},
+					"usuario_id": map[string]any{"type": "integer", "description": "ID del usuario (opcional si se envía correo)"},
+					"correo":     map[string]any{"type": "string", "description": "Correo del usuario (opcional si se envía usuario_id)"},
 				},
-				"required": []string{"usuario_id"},
 			},
 		},
 		{
@@ -349,4 +349,33 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "..."
+}
+
+// ListTools retorna la lista de herramientas MCP disponibles (uso in-process).
+func (s *Server) ListTools() []Tool {
+	resp := s.handleToolsList(Request{JSONRPC: "2.0", ID: json.RawMessage(`1`), Method: "tools/list"})
+	result, ok := resp.Result.(map[string]any)
+	if !ok {
+		return nil
+	}
+	raw, _ := json.Marshal(result["tools"])
+	var tools []Tool
+	_ = json.Unmarshal(raw, &tools)
+	return tools
+}
+
+// CallTool ejecuta una herramienta MCP por nombre (uso in-process).
+func (s *Server) CallTool(ctx context.Context, name string, args json.RawMessage) (any, error) {
+	switch name {
+	case "buscar_productos":
+		return s.toolBuscarProductos(ctx, args)
+	case "comparar_precios":
+		return s.toolCompararPrecios(ctx, args)
+	case "consultar_usuario":
+		return s.toolConsultarUsuario(ctx, args)
+	case "crear_orden":
+		return s.toolCrearOrden(ctx, args)
+	default:
+		return nil, fmt.Errorf("herramienta no encontrada: %s", name)
+	}
 }

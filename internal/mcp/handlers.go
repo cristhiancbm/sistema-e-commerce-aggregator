@@ -9,6 +9,7 @@ import (
 
 	"sistema-e-commerce-aggregator/internal/catalogo"
 	"sistema-e-commerce-aggregator/internal/ordenes"
+	"sistema-e-commerce-aggregator/internal/usuarios"
 )
 
 // toolBuscarProductos busca productos por palabra clave, tienda o presupuesto máximo.
@@ -88,19 +89,30 @@ func (s *Server) toolCompararPrecios(ctx context.Context, args json.RawMessage) 
 	}, nil
 }
 
-// toolConsultarUsuario obtiene datos básicos, estado y saldo de un usuario.
+// toolConsultarUsuario obtiene datos básicos, estado y saldo de un usuario por ID o correo.
 func (s *Server) toolConsultarUsuario(ctx context.Context, args json.RawMessage) (any, error) {
 	var in struct {
-		UsuarioID int64 `json:"usuario_id"`
+		UsuarioID int64  `json:"usuario_id"`
+		Correo    string `json:"correo"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, fmt.Errorf("argumentos inválidos: %w", err)
 	}
-	if in.UsuarioID <= 0 {
-		return nil, fmt.Errorf("usuario_id inválido")
+
+	in.Correo = strings.TrimSpace(in.Correo)
+	if in.UsuarioID <= 0 && in.Correo == "" {
+		return nil, fmt.Errorf("debes proporcionar usuario_id o correo")
 	}
 
-	u, err := s.usuariosRepo.GetByID(in.UsuarioID)
+	var (
+		u   usuarios.Usuario
+		err error
+	)
+	if in.Correo != "" {
+		u, err = s.usuariosRepo.GetByCorreo(in.Correo)
+	} else {
+		u, err = s.usuariosRepo.GetByID(in.UsuarioID)
+	}
 	if err != nil {
 		return nil, err
 	}
