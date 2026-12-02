@@ -77,7 +77,7 @@ function renderSelectoresUsuarios() {
   const options = '<option value="">Selecciona un usuario...</option>' +
     activos.map(u => `<option value="${u.id}">${escapeHtml(u.nombre)} (${fmtMoney(u.saldo)})</option>`).join('');
   $('compradorSelect').innerHTML = options;
-  $('chatUsuarioSelect').innerHTML = '<option value="">Sin usuario</option>' + state.usuarios.map(u => `<option value="${u.id}">${escapeHtml(u.nombre)}</option>`).join('');
+  $('chatUsuarioSelect').innerHTML = '<option value="">Selecciona un usuario...</option>' + activos.map(u => `<option value="${u.id}">${escapeHtml(u.nombre)}</option>`).join('');
   actualizarSaldoComprador();
 }
 
