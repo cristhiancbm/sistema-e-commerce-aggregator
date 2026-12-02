@@ -35,17 +35,17 @@ type ConfirmacionOrdenPayload struct {
 
 // EmailService envía notificaciones transaccionales por SMTP (Brevo).
 type EmailService struct {
-	host        string
-	port        string
-	user        string
-	password    string
-	senderEmail string
+	host           string
+	port           string
+	user           string
+	password       string
+	senderEmail    string
 	senderName     string
 	currencySymbol string
 	logger         *log.Logger
-	sem         chan struct{}
-	wg          sync.WaitGroup
-	sendFn      func(addr string, a smtp.Auth, from string, to []string, msg []byte) error
+	sem            chan struct{}
+	wg             sync.WaitGroup
+	sendFn         func(addr string, a smtp.Auth, from string, to []string, msg []byte) error
 }
 
 // NewEmailService crea un servicio de notificaciones por correo.
@@ -54,7 +54,7 @@ func NewEmailService(host, port, user, password, senderEmail, senderName, curren
 		logger = log.Default()
 	}
 	if strings.TrimSpace(currencySymbol) == "" {
-		currencySymbol = "$"
+		currencySymbol = "Bs"
 	}
 	s := &EmailService{
 		host:           host,

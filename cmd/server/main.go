@@ -71,7 +71,7 @@ func main() {
 	llmClient := llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
 	mcpServer := mcp.NewServer(conn)
 	mcpServer.SetOrdenNotifier(emailService)
-	agenteService := agente.NewService(llmClient, mcpServer, repoUsuarios, conn)
+	agenteService := agente.NewService(llmClient, mcpServer, repoUsuarios, conn, cfg.CurrencySymbol)
 	handlerAgente := agente.NewHandler(agenteService)
 
 	mux := http.NewServeMux()

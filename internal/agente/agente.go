@@ -30,9 +30,9 @@ var (
 
 // ChatRequest es la solicitud entrante del asistente conversacional.
 type ChatRequest struct {
-	UsuarioID         int64  `json:"usuario_id"`
-	Mensaje           string `json:"mensaje"`
-	ReiniciarHistorial bool  `json:"reiniciar_historial,omitempty"`
+	UsuarioID          int64  `json:"usuario_id"`
+	Mensaje            string `json:"mensaje"`
+	ReiniciarHistorial bool   `json:"reiniciar_historial,omitempty"`
 }
 
 // UsuarioResumen expone datos básicos del usuario en la respuesta.
@@ -55,21 +55,26 @@ type ChatResponse struct {
 
 // Service orquesta el agente LLM + herramientas MCP con memoria por usuario.
 type Service struct {
-	llmClient    *llm.Client
-	mcpServer    *mcp.Server
-	usuariosRepo *usuarios.Repository
-	memory       *Memory
-	validator    *OrderValidator
+	llmClient      *llm.Client
+	mcpServer      *mcp.Server
+	usuariosRepo   *usuarios.Repository
+	memory         *Memory
+	validator      *OrderValidator
+	currencySymbol string
 }
 
 // NewService crea un nuevo servicio de agente.
-func NewService(llmClient *llm.Client, mcpServer *mcp.Server, usuariosRepo *usuarios.Repository, db *sql.DB) *Service {
+func NewService(llmClient *llm.Client, mcpServer *mcp.Server, usuariosRepo *usuarios.Repository, db *sql.DB, currencySymbol string) *Service {
+	if strings.TrimSpace(currencySymbol) == "" {
+		currencySymbol = "Bs"
+	}
 	return &Service{
-		llmClient:    llmClient,
-		mcpServer:    mcpServer,
-		usuariosRepo: usuariosRepo,
-		memory:       NewMemory(maxHistorialMsgs),
-		validator:    NewOrderValidator(DBUsuarioReader{DB: db}, DBProductoReader{DB: db}),
+		llmClient:      llmClient,
+		mcpServer:      mcpServer,
+		usuariosRepo:   usuariosRepo,
+		memory:         NewMemory(maxHistorialMsgs),
+		validator:      NewOrderValidator(DBUsuarioReader{DB: db}, DBProductoReader{DB: db}),
+		currencySymbol: currencySymbol,
 	}
 }
 
@@ -113,7 +118,7 @@ func (s *Service) Responder(ctx context.Context, req ChatRequest) (ChatResponse,
 	}
 
 	tools := s.obtenerToolsLLM()
-	systemPrompt := construirSystemPrompt(u)
+	systemPrompt := construirSystemPrompt(u, s.currencySymbol)
 	historial := s.memory.Get(req.UsuarioID)
 
 	messages := make([]llm.Message, 0, 2+len(historial)+2)
@@ -287,7 +292,7 @@ func (s *Service) ejecutarTool(ctx context.Context, tc llm.ToolCall) (string, er
 	return contenido, err
 }
 
-func construirSystemPrompt(u usuarios.Usuario) string {
+func construirSystemPrompt(u usuarios.Usuario, currencySymbol string) string {
 	estado := "inactivo"
 	if u.Activo {
 		estado = "activo"
@@ -298,7 +303,7 @@ USUARIO IDENTIFICADO EN CONTEXTO:
 - usuario_id: %d
 - nombre: %s
 - estado: %s
-- saldo disponible: %.2f
+- saldo disponible: %s %.2f
 
 REGLAS OBLIGATORIAS:
 1. Antes de crear una orden, verifica SIEMPRE el estado y saldo actual del usuario con consultar_usuario (puedes usar usuario_id o correo).
@@ -311,7 +316,8 @@ REGLAS OBLIGATORIAS:
 8. Si crear_orden retorna un bloqueo con "permitido": false o un error, NO confirmes la compra. Explica el motivo con el detalle recibido y sugiere alternativas reales (reducir unidades, elegir otro producto dentro del presupuesto, etc.).
 9. TERMINANTEMENTE PROHIBIDO confirmar o inventar un número de orden si crear_orden no retornó éxito (ok: true / orden creada exitosamente).
 10. Si falta información, pide aclaración concreta.
-11. Cuando ejecutes herramientas, explica el resultado de forma comprensible para el usuario final.`, u.ID, u.Nombre, estado, u.Saldo)
+11. Cuando ejecutes herramientas, explica el resultado de forma comprensible para el usuario final.
+12. Muestra SIEMPRE los montos con la moneda "%s" (ejemplo: %s 79.99). Nunca uses "$" ni otra moneda.`, u.ID, u.Nombre, estado, currencySymbol, u.Saldo, currencySymbol, currencySymbol)
 }
 
 func toUsuarioResumen(u usuarios.Usuario) UsuarioResumen {
