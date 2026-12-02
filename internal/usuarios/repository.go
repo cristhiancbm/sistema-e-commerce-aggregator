@@ -12,6 +12,7 @@ import (
 var (
 	ErrUsuarioNoEncontrado = errors.New("usuario no encontrado")
 	ErrCorreoDuplicado     = errors.New("el correo ya está registrado")
+	ErrUsuarioConOrdenes   = errors.New("no se puede eliminar el usuario porque tiene órdenes asociadas")
 )
 
 // Repository define las operaciones de acceso a datos para usuarios.
@@ -136,19 +137,23 @@ func (r *Repository) Update(id int64, req ActualizarUsuarioRequest) (Usuario, er
 	return r.GetByID(id)
 }
 
-// Delete elimina un usuario por su ID.
+// Delete realiza un soft delete: marca al usuario como inactivo para conservar historial.
 func (r *Repository) Delete(id int64) error {
-	result, err := r.db.Exec(`DELETE FROM usuarios WHERE id = ?`, id)
+	result, err := r.db.Exec(`UPDATE usuarios SET activo = FALSE WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("error al eliminar usuario: %w", err)
+		return fmt.Errorf("error al desactivar usuario: %w", err)
 	}
 
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("error al verificar eliminación: %w", err)
+		return fmt.Errorf("error al verificar desactivación: %w", err)
 	}
 	if affected == 0 {
-		return ErrUsuarioNoEncontrado
+		// Si no hubo cambio, confirmar si existe (ya inactivo) o no existe.
+		if _, err := r.GetByID(id); err != nil {
+			return err
+		}
+		return nil
 	}
 	return nil
 }

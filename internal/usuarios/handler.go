@@ -101,7 +101,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{
-		"message": "usuario eliminado correctamente",
+		"message": "usuario desactivado correctamente",
 	})
 }
 
@@ -122,6 +122,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrUsuarioNoEncontrado):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, ErrCorreoDuplicado):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ErrUsuarioConOrdenes):
 		writeError(w, http.StatusConflict, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "error interno del servidor")

@@ -57,11 +57,17 @@ function renderUsuarios() {
       <td class="py-2">${u.id}</td>
       <td>${escapeHtml(u.nombre)}</td>
       <td>${escapeHtml(u.correo)}</td>
-      <td><span class="px-2 py-1 rounded text-xs ${u.activo ? 'badge-activo' : 'badge-inactivo'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+      <td>
+        <button onclick="toggleUsuarioActivo(${u.id})" class="inline-flex items-center gap-2" title="${u.activo ? 'Desactivar usuario' : 'Activar usuario'}">
+          <span class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${u.activo ? 'bg-green-500' : 'bg-slate-300'}">
+            <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${u.activo ? 'translate-x-4' : 'translate-x-1'}"></span>
+          </span>
+          <span class="text-xs ${u.activo ? 'text-green-700' : 'text-slate-500'}">${u.activo ? 'Activo' : 'Inactivo'}</span>
+        </button>
+      </td>
       <td>${fmtMoney(u.saldo)}</td>
       <td class="space-x-2">
         <button class="text-blue-600" onclick="editarUsuario(${u.id})">Editar</button>
-        <button class="text-red-600" onclick="eliminarUsuario(${u.id})">Eliminar</button>
       </td>
     </tr>`).join('');
 }
@@ -118,11 +124,26 @@ window.editarUsuario = (id) => {
 };
 
 window.eliminarUsuario = async (id) => {
-  if (!confirm('¿Eliminar este usuario?')) return;
+  if (!confirm('¿Desactivar este usuario?')) return;
   try {
     await api(`/api/usuarios/${id}`, { method: 'DELETE' });
-    showGlobalAlert('Usuario eliminado');
+    showGlobalAlert('Usuario desactivado');
     if (state.editandoId === id) resetUsuarioForm();
+    await cargarUsuarios();
+  } catch (err) { showGlobalAlert(err.message, 'error'); }
+};
+
+window.toggleUsuarioActivo = async (id) => {
+  const u = state.usuarios.find(x => x.id === id);
+  if (!u) return;
+  const nuevoEstado = !u.activo;
+  try {
+    await api(`/api/usuarios/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ nombre: u.nombre, correo: u.correo, activo: nuevoEstado, saldo: u.saldo }),
+    });
+    showGlobalAlert(nuevoEstado ? 'Usuario activado' : 'Usuario desactivado');
+    if (state.editandoId === id) $('activo').checked = nuevoEstado;
     await cargarUsuarios();
   } catch (err) { showGlobalAlert(err.message, 'error'); }
 };
