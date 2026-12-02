@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"sistema-e-commerce-aggregator/internal/catalogo"
+	"sistema-e-commerce-aggregator/internal/notificaciones"
 	"sistema-e-commerce-aggregator/internal/ordenes"
 	"sistema-e-commerce-aggregator/internal/usuarios"
 )
@@ -378,4 +379,9 @@ func (s *Server) CallTool(ctx context.Context, name string, args json.RawMessage
 	default:
 		return nil, fmt.Errorf("herramienta no encontrada: %s", name)
 	}
+}
+
+// SetOrdenNotifier configura el notificador de órdenes en el servicio MCP.
+func (s *Server) SetOrdenNotifier(n *notificaciones.EmailService) {
+	s.ordenesService.SetNotifier(n)
 }

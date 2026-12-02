@@ -16,6 +16,7 @@ import (
 	"sistema-e-commerce-aggregator/internal/etl"
 	"sistema-e-commerce-aggregator/internal/llm"
 	"sistema-e-commerce-aggregator/internal/mcp"
+	"sistema-e-commerce-aggregator/internal/notificaciones"
 	"sistema-e-commerce-aggregator/internal/ordenes"
 	"sistema-e-commerce-aggregator/internal/usuarios"
 	"sistema-e-commerce-aggregator/web"
@@ -48,14 +49,28 @@ func main() {
 	repoCatalogo := catalogo.NewRepository(conn)
 	handlerCatalogo := catalogo.NewHandler(repoCatalogo)
 
+	// Inicializar servicio de notificaciones transaccionales (Brevo SMTP).
+	emailService := notificaciones.NewEmailService(
+		cfg.BrevoSMTPHost,
+		cfg.BrevoSMTPPort,
+		cfg.BrevoSMTPUser,
+		cfg.BrevoSMTPPassword,
+		cfg.BrevoSenderEmail,
+		cfg.BrevoSenderName,
+		cfg.CurrencySymbol,
+		log.Default(),
+	)
+
 	// Inicializar dependencias del módulo de órdenes.
 	repoOrdenes := ordenes.NewRepository(conn)
 	serviceOrdenes := ordenes.NewService(repoOrdenes)
+	serviceOrdenes.SetNotifier(emailService)
 	handlerOrdenes := ordenes.NewHandler(serviceOrdenes)
 
 	// Inicializar dependencias del asistente conversacional (LLM + MCP + agente).
 	llmClient := llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
 	mcpServer := mcp.NewServer(conn)
+	mcpServer.SetOrdenNotifier(emailService)
 	agenteService := agente.NewService(llmClient, mcpServer, repoUsuarios, conn)
 	handlerAgente := agente.NewHandler(agenteService)
 

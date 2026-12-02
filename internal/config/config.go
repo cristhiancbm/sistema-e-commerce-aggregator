@@ -21,6 +21,17 @@ type Config struct {
 	LLMAPIKey  string
 	LLMModel   string
 	MCPBinPath string
+
+	// Configuración SMTP (Brevo) para notificaciones transaccionales.
+	BrevoSMTPHost     string
+	BrevoSMTPPort     string
+	BrevoSMTPUser     string
+	BrevoSMTPPassword string
+	BrevoSenderEmail  string
+	BrevoSenderName   string
+
+	// Moneda para presentación (notificaciones/UI).
+	CurrencySymbol string
 }
 
 // Load lee las variables de entorno desde el archivo .env
@@ -41,6 +52,15 @@ func Load() Config {
 		LLMAPIKey:  getEnv("LLM_API_KEY", ""),
 		LLMModel:   getEnv("LLM_MODEL", "llama-3.3-70b-versatile"),
 		MCPBinPath: getEnv("MCP_BIN_PATH", ""),
+
+		BrevoSMTPHost:     getEnv("BREVO_SMTP_HOST", "smtp-relay.brevo.com"),
+		BrevoSMTPPort:     getEnv("BREVO_SMTP_PORT", "587"),
+		BrevoSMTPUser:     getEnv("BREVO_SMTP_USER", ""),
+		BrevoSMTPPassword: getEnv("BREVO_SMTP_PASSWORD", ""),
+		BrevoSenderEmail:  getEnv("BREVO_SENDER_EMAIL", ""),
+		BrevoSenderName:   getEnv("BREVO_SENDER_NAME", "E-Commerce Aggregator"),
+
+		CurrencySymbol: getEnv("CURRENCY_SYMBOL", "$"),
 	}
 }
 

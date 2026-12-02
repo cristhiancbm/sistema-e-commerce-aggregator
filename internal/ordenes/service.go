@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+
+	"sistema-e-commerce-aggregator/internal/notificaciones"
 )
 
 // ErrValidacion indica que los datos de entrada no cumplen las reglas de negocio.
@@ -11,12 +14,18 @@ var ErrValidacion = errors.New("error de validacion")
 
 // Service contiene la lógica de negocio para órdenes de compra.
 type Service struct {
-	repo *Repository
+	repo     *Repository
+	notifier *notificaciones.EmailService
 }
 
 // NewService crea un nuevo servicio de órdenes.
 func NewService(repo *Repository) *Service {
 	return &Service{repo: repo}
+}
+
+// SetNotifier configura el servicio de notificaciones por correo.
+func (s *Service) SetNotifier(n *notificaciones.EmailService) {
+	s.notifier = n
 }
 
 // CrearOrden ejecuta el proceso de compra dentro de una transacción SQL.
@@ -136,6 +145,7 @@ func (s *Service) CrearOrden(ctx context.Context, req CrearOrdenRequest) (OrdenD
 		return OrdenDetalleResponse{}, err
 	}
 	resp.NuevoSaldo = nuevoSaldo
+	s.notificarOrden(ctx, resp)
 	return resp, nil
 }
 
@@ -158,4 +168,43 @@ func (s *Service) GetByUsuarioID(ctx context.Context, usuarioID int64) ([]OrdenD
 		return nil, fmt.Errorf("%w: usuario_id inválido", ErrValidacion)
 	}
 	return s.repo.GetByUsuarioID(ctx, usuarioID)
+}
+
+func (s *Service) notificarOrden(ctx context.Context, orden OrdenDetalleResponse) {
+	if s.notifier == nil {
+		return
+	}
+
+	nombre, correo, err := s.repo.GetUsuarioContacto(ctx, orden.UsuarioID)
+	if err != nil {
+		log.Printf("aviso: no se pudo obtener contacto para notificación de orden %d: %v", orden.ID, err)
+		return
+	}
+
+	productos := make([]notificaciones.ConfirmacionOrdenProducto, 0, len(orden.Items))
+	for _, it := range orden.Items {
+		nombreProd, tienda, err := s.repo.GetProductoInfo(ctx, it.ProductoID)
+		if err != nil {
+			log.Printf("aviso: no se pudo obtener producto %d para notificación: %v", it.ProductoID, err)
+			nombreProd = fmt.Sprintf("Producto %d", it.ProductoID)
+			tienda = "desconocida"
+		}
+		productos = append(productos, notificaciones.ConfirmacionOrdenProducto{
+			NombreProducto: nombreProd,
+			Tienda:         tienda,
+			Cantidad:       it.Cantidad,
+			PrecioUnitario: it.PrecioUnitario,
+			Subtotal:       it.Subtotal,
+		})
+	}
+
+	s.notifier.NotificarOrdenAsync(notificaciones.ConfirmacionOrdenPayload{
+		Nombre:        nombre,
+		Correo:        correo,
+		SaldoRestante: orden.NuevoSaldo,
+		OrdenID:       orden.ID,
+		Total:         orden.Total,
+		Fecha:         orden.CreatedAt,
+		Productos:     productos,
+	})
 }

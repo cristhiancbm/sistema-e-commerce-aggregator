@@ -253,3 +253,27 @@ func (r *Repository) getItemsByOrdenID(ctx context.Context, ordenID int64) ([]Or
 	}
 	return items, nil
 }
+
+// GetUsuarioContacto obtiene nombre y correo de un usuario para notificaciones.
+func (r *Repository) GetUsuarioContacto(ctx context.Context, usuarioID int64) (nombre, correo string, err error) {
+	err = r.db.QueryRowContext(ctx, `SELECT nombre, correo FROM usuarios WHERE id = ?`, usuarioID).Scan(&nombre, &correo)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", "", ErrUsuarioNoEncontrado
+		}
+		return "", "", fmt.Errorf("error obteniendo contacto de usuario: %w", err)
+	}
+	return nombre, correo, nil
+}
+
+// GetProductoInfo obtiene nombre y tienda de un producto para notificaciones.
+func (r *Repository) GetProductoInfo(ctx context.Context, productoID int64) (nombre, tienda string, err error) {
+	err = r.db.QueryRowContext(ctx, `SELECT nombre, store_key FROM productos WHERE id = ?`, productoID).Scan(&nombre, &tienda)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", "", ErrProductoNoEncontrado
+		}
+		return "", "", fmt.Errorf("error obteniendo info de producto: %w", err)
+	}
+	return nombre, tienda, nil
+}
