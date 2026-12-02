@@ -9,12 +9,14 @@ import (
 	"os"
 	"time"
 
+	"sistema-e-commerce-aggregator/internal/asistente"
 	"sistema-e-commerce-aggregator/internal/catalogo"
 	"sistema-e-commerce-aggregator/internal/config"
 	"sistema-e-commerce-aggregator/internal/db"
 	"sistema-e-commerce-aggregator/internal/etl"
 	"sistema-e-commerce-aggregator/internal/ordenes"
 	"sistema-e-commerce-aggregator/internal/usuarios"
+	"sistema-e-commerce-aggregator/web"
 )
 
 func main() {
@@ -49,11 +51,20 @@ func main() {
 	serviceOrdenes := ordenes.NewService(repoOrdenes)
 	handlerOrdenes := ordenes.NewHandler(serviceOrdenes)
 
+	// Inicializar dependencias del asistente de compras.
+	repoAsistente := asistente.NewRepository(conn)
+	serviceAsistente := asistente.NewService(repoAsistente)
+	handlerAsistente := asistente.NewHandler(serviceAsistente)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)
 	handlerUsuarios.RegisterRoutes(mux)
 	handlerCatalogo.RegisterRoutes(mux)
 	handlerOrdenes.RegisterRoutes(mux)
+	handlerAsistente.RegisterRoutes(mux)
+
+	// Servir la interfaz web embebida (monolítica) en el mismo binario.
+	mux.Handle("GET /", http.FileServer(http.FS(web.FS)))
 
 	addr := ":" + cfg.ServerPort
 	server := &http.Server{

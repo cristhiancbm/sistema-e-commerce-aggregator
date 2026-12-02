@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Módulo C - E-Commerce Aggregator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .tab-active { background:#0f766e; color:#fff; }
+    .tab-inactive { background:#e5e7eb; color:#374151; }
+    .badge-activo { background:#dcfce7; color:#166534; }
+    .badge-inactivo { background:#fee2e2; color:#991b1b; }
+    .chat-bubble-user { background:#0f766e; color:white; margin-left:auto; }
+    .chat-bubble-bot { background:#f3f4f6; color:#111827; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+  <header class="bg-slate-900 text-white shadow">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      <div>
+        <h1 class="text-2xl font-bold">E-Commerce Aggregator</h1>
+        <p class="text-slate-300 text-sm">Usuarios · Catálogo · Órdenes · Asistente</p>
+      </div>
+      <div id="globalAlert" class="hidden px-4 py-2 rounded text-sm"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <div class="flex flex-wrap gap-2 mb-6">
+      <button data-tab="usuarios" class="tab-btn tab-active px-4 py-2 rounded font-medium">1. Usuarios</button>
+      <button data-tab="catalogo" class="tab-btn tab-inactive px-4 py-2 rounded font-medium">2. Catálogo y Órdenes</button>
+      <button data-tab="asistente" class="tab-btn tab-inactive px-4 py-2 rounded font-medium">3. Asistente</button>
+    </div>
+
+    <!-- Sección 1: Usuarios -->
+    <section id="tab-usuarios" class="tab-panel grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-white rounded-lg shadow p-5">
+        <h2 class="text-lg font-semibold mb-4" id="formTitulo">Crear usuario</h2>
+        <form id="usuarioForm" class="space-y-3">
+          <input type="hidden" id="usuarioId">
+          <div>
+            <label class="block text-sm font-medium mb-1">Nombre</label>
+            <input id="nombre" class="w-full border rounded px-3 py-2" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Correo</label>
+            <input id="correo" type="email" class="w-full border rounded px-3 py-2" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Saldo</label>
+            <input id="saldo" type="number" step="0.01" min="0" class="w-full border rounded px-3 py-2" value="0">
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="activo" type="checkbox" class="h-4 w-4" checked>
+            <label for="activo" class="text-sm">Activo</label>
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="bg-teal-700 text-white px-4 py-2 rounded hover:bg-teal-800">Guardar</button>
+            <button type="button" id="cancelarEdicion" class="bg-gray-200 px-4 py-2 rounded hover:bg-gray-300 hidden">Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-lg shadow p-5 lg:col-span-2 overflow-auto">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-semibold">Usuarios</h2>
+          <button id="refrescarUsuarios" class="text-sm bg-slate-200 px-3 py-1 rounded">Refrescar</button>
+        </div>
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left border-b">
+              <th class="py-2">ID</th><th>Nombre</th><th>Correo</th><th>Estado</th><th>Saldo</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="usuariosBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Sección 2: Catálogo y Órdenes -->
+    <section id="tab-catalogo" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-lg shadow p-5 space-y-4">
+          <h2 class="text-lg font-semibold">Comprador</h2>
+          <div>
+            <label class="block text-sm font-medium mb-1">Usuario activo</label>
+            <select id="compradorSelect" class="w-full border rounded px-3 py-2"></select>
+          </div>
+          <div class="bg-slate-50 rounded p-3 text-sm">
+            <div>Saldo disponible: <span id="saldoComprador" class="font-semibold">$0.00</span></div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Buscar producto</label>
+            <input id="buscarProducto" class="w-full border rounded px-3 py-2" placeholder="Nombre, tienda o categoría...">
+          </div>
+          <button id="buscarBtn" class="bg-slate-800 text-white px-4 py-2 rounded w-full">Buscar en catálogo</button>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-5 lg:col-span-2">
+          <h2 class="text-lg font-semibold mb-4">Productos</h2>
+          <div class="overflow-auto max-h-96">
+            <table class="w-full text-sm">
+              <thead class="sticky top-0 bg-white"><tr class="text-left border-b"><th class="py-2">Producto</th><th>Tienda</th><th>Precio</th><th>Stock</th><th>Cant.</th><th></th></tr></thead>
+              <tbody id="catalogoBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-lg shadow p-5">
+          <h2 class="text-lg font-semibold mb-4">Carrito</h2>
+          <div id="carritoItems" class="space-y-2 text-sm"></div>
+          <div class="border-t mt-4 pt-4 flex justify-between items-center">
+            <span class="font-semibold">Total: <span id="carritoTotal">$0.00</span></span>
+            <button id="confirmarOrden" class="bg-teal-700 text-white px-4 py-2 rounded hover:bg-teal-800">Confirmar compra</button>
+          </div>
+          <div id="ordenAlert" class="hidden mt-4 p-3 rounded text-sm"></div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-5 overflow-auto">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-semibold">Historial de órdenes</h2>
+            <button id="refrescarOrdenes" class="text-sm bg-slate-200 px-3 py-1 rounded">Refrescar</button>
+          </div>
+          <div id="ordenesList" class="space-y-3 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 3: Asistente -->
+    <section id="tab-asistente" class="tab-panel hidden">
+      <div class="bg-white rounded-lg shadow p-5 max-w-4xl mx-auto">
+        <h2 class="text-lg font-semibold mb-2">Asistente de compras</h2>
+        <p class="text-sm text-slate-500 mb-4">Consulta productos, compara precios o pide recomendaciones. El asistente usa el catálogo consolidado.</p>
+        <div class="mb-3">
+          <label class="block text-sm font-medium mb-1">Usuario (contexto)</label>
+          <select id="chatUsuarioSelect" class="w-full md:w-1/2 border rounded px-3 py-2"></select>
+        </div>
+        <div id="chatBox" class="border rounded p-4 h-80 overflow-y-auto bg-slate-50 space-y-3 mb-4"></div>
+        <form id="chatForm" class="flex gap-2">
+          <input id="chatInput" class="flex-1 border rounded px-3 py-2" placeholder="Ej: Busco una laptop barata o recomendaciones para deporte..." required>
+          <button class="bg-teal-700 text-white px-4 py-2 rounded hover:bg-teal-800">Enviar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
