@@ -160,10 +160,31 @@ $('cancelarEdicion').addEventListener('click', resetUsuarioForm);
 $('refrescarUsuarios').addEventListener('click', cargarUsuarios);
 
 // ---------- Catálogo / Carrito / Órdenes ----------
-async function cargarCatalogo(q = '') {
-  const qs = q ? `?q=${encodeURIComponent(q)}` : '';
+async function cargarCatalogo() {
+  const q = $('buscarProducto')?.value.trim() || '';
+  const tienda = $('filtroTienda')?.value || '';
+  const categoria = $('filtroCategoria')?.value.trim() || '';
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (tienda) params.set('tienda', tienda);
+  if (categoria) params.set('categoria', categoria);
+  const qs = params.toString() ? `?${params.toString()}` : '';
   state.catalogo = await api(`/api/catalogo${qs}`);
+  poblarFiltroTiendas(state.catalogo);
   renderCatalogo();
+}
+
+function poblarFiltroTiendas(productos) {
+  const select = $('filtroTienda');
+  if (!select) return;
+  const actual = select.value;
+  const conocidas = Array.from(select.options).map(o => o.value).filter(Boolean);
+  const nuevas = productos.map(p => p.tienda).filter(Boolean);
+  const tiendas = [...new Set([...conocidas, ...nuevas])].sort();
+  const opciones = ['<option value="">Todas las tiendas</option>']
+    .concat(tiendas.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`));
+  select.innerHTML = opciones.join('');
+  if (actual) select.value = actual;
 }
 
 function renderCatalogo() {

@@ -91,7 +91,17 @@
           </div>
           <div>
             <label class="block text-sm font-medium mb-1">Buscar producto</label>
-            <input id="buscarProducto" class="w-full border rounded px-3 py-2" placeholder="Nombre, tienda o categoría...">
+            <input id="buscarProducto" class="w-full border rounded px-3 py-2" placeholder="Nombre del producto...">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Tienda</label>
+            <select id="filtroTienda" class="w-full border rounded px-3 py-2">
+              <option value="">Todas las tiendas</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Categoría</label>
+            <input id="filtroCategoria" class="w-full border rounded px-3 py-2" placeholder="Ej: laptops, ficcion, tecnologia...">
           </div>
           <button id="buscarBtn" class="bg-slate-800 text-white px-4 py-2 rounded w-full">Buscar en catálogo</button>
         </div>
