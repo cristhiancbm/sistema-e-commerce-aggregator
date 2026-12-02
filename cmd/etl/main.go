@@ -50,7 +50,7 @@ func main() {
 		migrationPath = "sql"
 	}
 
-	if err := etl.RunMigrations(ctx, conn, migrationPath); err != nil {
+	if err := db.RunMigrations(ctx, conn, migrationPath); err != nil {
 		fmt.Fprintf(os.Stderr, "Error aplicando migraciones: %v\n", err)
 		os.Exit(1)
 	}

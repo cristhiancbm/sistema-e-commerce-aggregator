@@ -1,9 +1,10 @@
-package etl
+package db
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -74,6 +75,7 @@ func RunMigrations(ctx context.Context, conn *sql.DB, dir string) error {
 		if _, err := conn.ExecContext(ctx, "INSERT INTO migrations (name) VALUES (?)", name); err != nil {
 			return fmt.Errorf("error registrando migracion %s: %w", name, err)
 		}
+		log.Printf("migración aplicada: %s", name)
 	}
 
 	return nil

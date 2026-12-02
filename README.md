@@ -29,8 +29,8 @@ sistema-e-commerce-aggregator/
 │   ├── asistente/             # Paquete legado/no registrado por cmd/server; el alias /api/asistente lo sirve internal/agente
 │   ├── catalogo/              # Catálogo consolidado
 │   ├── config/                # Carga de configuración (.env)
-│   ├── db/                    # Conexión MySQL
-│   ├── etl/                   # Scraper, transform, load, migraciones
+│   ├── db/                    # Conexión MySQL y migraciones SQL
+│   ├── etl/                   # Scraper, transform, load
 │   ├── llm/                   # Cliente OpenAI-compatible
 │   ├── mcp/                   # Servidor MCP, tools y resources
 │   ├── notificaciones/        # Email SMTP Brevo asíncrono

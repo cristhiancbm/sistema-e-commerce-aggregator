@@ -13,7 +13,6 @@ import (
 	"sistema-e-commerce-aggregator/internal/catalogo"
 	"sistema-e-commerce-aggregator/internal/config"
 	"sistema-e-commerce-aggregator/internal/db"
-	"sistema-e-commerce-aggregator/internal/etl"
 	"sistema-e-commerce-aggregator/internal/llm"
 	"sistema-e-commerce-aggregator/internal/mcp"
 	"sistema-e-commerce-aggregator/internal/notificaciones"
@@ -36,7 +35,7 @@ func main() {
 	if migrationDir == "" {
 		migrationDir = "sql"
 	}
-	if err := etl.RunMigrations(context.Background(), conn, migrationDir); err != nil {
+	if err := db.RunMigrations(context.Background(), conn, migrationDir); err != nil {
 		log.Fatalf("error ejecutando migraciones: %v", err)
 	}
 
